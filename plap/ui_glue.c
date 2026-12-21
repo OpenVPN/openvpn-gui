@@ -452,7 +452,7 @@ DeleteUI(void)
     FreeConfigList(&o);
     CloseSemaphore(o.session_semaphore);
     WSACleanup();
-    memset(&o, 0, sizeof(o));
+    SecureZeroMemory(&o, sizeof(o));
 }
 
 void

@@ -31,6 +31,7 @@
 #include <tchar.h>
 #include <stdlib.h>
 #include <stdio.h>
+#include <wchar.h>
 #include <process.h>
 #include <richedit.h>
 #include <time.h>
@@ -98,10 +99,10 @@ free_auth_param(auth_param_t *param)
     {
         return;
     }
-    free(param->str);
-    free(param->id);
-    free(param->user);
-    free(param->cr_response);
+    secure_free_str(param->str);
+    secure_free_str(param->id);
+    secure_free_str(param->user);
+    secure_free_str(param->cr_response);
     free(param);
 }
 
@@ -706,6 +707,7 @@ UserAuthDialogFunc(HWND hwndDlg, UINT msg, WPARAM wParam, LPARAM lParam)
                 ShowWindow(GetDlgItem(hwndDlg, ID_PASSWORD_REVEAL), SW_HIDE);
                 ShowWindow(GetDlgItem(hwndDlg, ID_CHK_SAVE_PASS), SW_HIDE);
             }
+            SecureZeroMemory(username, sizeof(username));
             break;
 
         case WM_LBUTTONDOWN:
@@ -765,9 +767,11 @@ UserAuthDialogFunc(HWND hwndDlg, UINT msg, WPARAM wParam, LPARAM lParam)
                         {
                             show_error_tip(GetDlgItem(hwndDlg, ID_EDT_AUTH_USER),
                                            LoadLocalizedString(IDS_ERR_INVALID_USERNAME_INPUT));
+                            SecureZeroMemory(username, sizeof(username));
                             return 0;
                         }
                         SaveUsername(param->c->config_name, username);
+                        SecureZeroMemory(username, sizeof(username));
                     }
                     if (!(param->flags & FLAG_USERNAME_ONLY)
                         && GetDlgItemTextW(hwndDlg, ID_EDT_AUTH_PASS, password, _countof(password)))
@@ -791,7 +795,7 @@ UserAuthDialogFunc(HWND hwndDlg, UINT msg, WPARAM wParam, LPARAM lParam)
                                             _countof(password) - wcslen(password));
                             SetDlgItemTextW(hwndDlg, ID_EDT_AUTH_PASS, password);
                             /* erase potentially secret contents in the response text box */
-                            memset(password, L'x', wcslen(password));
+                            wmemset(password, L'x', wcslen(password));
                             SetDlgItemTextW(hwndDlg, ID_EDT_AUTH_CHALLENGE, password);
                         }
 
@@ -992,6 +996,7 @@ GenericPassDialogFunc(HWND hwndDlg, UINT msg, WPARAM wParam, LPARAM lParam)
                         SecureZeroMemory(password, sizeof(password));
                         return 0;
                     }
+                    SecureZeroMemory(password, sizeof(password));
                     if (param->flags & FLAG_CR_TYPE_CRTEXT)
                     {
                         ManagementCommandFromInputBase64(
@@ -1004,7 +1009,8 @@ GenericPassDialogFunc(HWND hwndDlg, UINT msg, WPARAM wParam, LPARAM lParam)
                         /* send username */
                         template = "username \"Auth\" \"%s\"";
                         char *username = escape_string(param->user);
-                        fmt = malloc(strlen(template) + strlen(username));
+                        size_t fmt_len = strlen(template) + (username ? strlen(username) : 0);
+                        fmt = malloc(fmt_len);
 
                         if (fmt && username)
                         {
@@ -1021,8 +1027,8 @@ GenericPassDialogFunc(HWND hwndDlg, UINT msg, WPARAM wParam, LPARAM lParam)
                             ManagementCommand(
                                 param->c, "username \"Auth\" \"user\"", NULL, regular);
                         }
-                        free(fmt);
-                        free(username);
+                        secure_free(fmt, fmt_len);
+                        secure_free_str(username);
 
                         /* password template */
                         template = "password \"Auth\" \"CRV1::%s::%%s\"";
@@ -1033,12 +1039,12 @@ GenericPassDialogFunc(HWND hwndDlg, UINT msg, WPARAM wParam, LPARAM lParam)
                     }
 
                     char *escaped_id = escape_string(param->id);
-                    fmt = malloc(strlen(template) + (escaped_id ? strlen(escaped_id) : 0));
+                    size_t fmt_len = strlen(template) + (escaped_id ? strlen(escaped_id) : 0);
+                    fmt = malloc(fmt_len);
                     if (fmt && escaped_id)
                     {
                         string_mod(param->id, "%", '_');
                         sprintf(fmt, template, escaped_id);
-                        PrintDebug(L"Send passwd to mgmt with format: '%hs'", fmt);
                         ManagementCommandFromInput(param->c, fmt, hwndDlg, ID_EDT_RESPONSE);
                     }
                     else /* no memory? send stop signal */
@@ -1049,8 +1055,8 @@ GenericPassDialogFunc(HWND hwndDlg, UINT msg, WPARAM wParam, LPARAM lParam)
                                        false);
                         StopOpenVPN(param->c);
                     }
-                    free(fmt);
-                    free(escaped_id);
+                    secure_free(fmt, fmt_len);
+                    secure_free_str(escaped_id);
 
                     EndDialog(hwndDlg, LOWORD(wParam));
                     return TRUE;
@@ -1113,16 +1119,19 @@ PrivKeyPassDialogFunc(HWND hwndDlg, UINT msg, WPARAM wParam, LPARAM lParam)
             c = (connection_t *)lParam;
             TRY_SETPROP(hwndDlg, cfgProp, (HANDLE)c);
             AppendTextToCaption(hwndDlg, c->config_name);
-            if (RecallKeyPass(c->config_name, passphrase) && wcslen(passphrase)
-                && c->failed_psw_attempts == 0)
+            if (RecallKeyPass(c->config_name, passphrase))
             {
-                /* Use the saved password and skip the dialog */
-                SetDlgItemTextW(hwndDlg, ID_EDT_PASSPHRASE, passphrase);
+                if (wcslen(passphrase) && c->failed_psw_attempts == 0)
+                {
+                    /* Use the saved password and skip the dialog */
+                    SetDlgItemTextW(hwndDlg, ID_EDT_PASSPHRASE, passphrase);
+                    SecureZeroMemory(passphrase, sizeof(passphrase));
+                    ManagementCommandFromInput(
+                        c, "password \"Private Key\" \"%s\"", hwndDlg, ID_EDT_PASSPHRASE);
+                    EndDialog(hwndDlg, IDOK);
+                    return TRUE;
+                }
                 SecureZeroMemory(passphrase, sizeof(passphrase));
-                ManagementCommandFromInput(
-                    c, "password \"Private Key\" \"%s\"", hwndDlg, ID_EDT_PASSPHRASE);
-                EndDialog(hwndDlg, IDOK);
-                return TRUE;
             }
             if (c->flags & FLAG_DISABLE_SAVE_PASS)
             {
@@ -1243,14 +1252,14 @@ PrivKeyPassDialogFunc(HWND hwndDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 static void
 free_dynamic_cr(connection_t *c)
 {
-    free(c->dynamic_cr);
+    secure_free_str(c->dynamic_cr);
     c->dynamic_cr = NULL;
 }
 
 static void
 free_username(connection_t *c)
 {
-    free(c->username);
+    secure_free_wcs(c->username);
     c->username = NULL;
 }
 
@@ -1310,7 +1319,7 @@ parse_dynamic_cr(const char *str, auth_param_t *param)
     ret = TRUE;
 
 out:
-    free(p);
+    secure_free_str(p);
     return ret;
 }
 
@@ -1496,7 +1505,6 @@ OnEcho(connection_t *c, char *msg)
 void
 OnPassword(connection_t *c, char *msg)
 {
-    PrintDebug(L"OnPassword with msg = %hs", msg);
     if (strncmp(msg, "Verification Failed", 19) == 0)
     {
         /* If the failure is due to dynamic challenge save the challenge string */
@@ -1514,7 +1522,7 @@ OnPassword(connection_t *c, char *msg)
                 *chstr = '\0';
             }
 
-            PrintDebug(L"Got dynamic challenge: <%hs>", c->dynamic_cr);
+            PrintDebug(L"Got dynamic challenge");
         }
 
         return;
@@ -1556,9 +1564,9 @@ OnPassword(connection_t *c, char *msg)
                 {
                     c->username = Widen(decoded);
                 }
-                free(decoded);
+                secure_free_str(decoded);
             }
-            free(tmpstr);
+            secure_free_str(tmpstr);
         }
 
         if (c->dynamic_cr)
@@ -1887,7 +1895,7 @@ OnInfoMsg(connection_t *c, char *msg)
                 WriteStatusLog(c, L"GUI> ", L"Error: failed to open url from info msg", false);
             }
         }
-        free(url);
+        secure_free_wcs(url);
     }
     else if (strbegins(msg, "CR_TEXT:"))
     {
@@ -2382,6 +2390,7 @@ static void
 Cleanup(connection_t *c)
 {
     CloseManagement(c);
+    SecureZeroMemory(c->manage.password, sizeof(c->manage.password));
 
     free_dynamic_cr(c);
     free_username(c);
@@ -3129,7 +3138,7 @@ LaunchOpenVPN(connection_t *c)
             char *request = PrepareStartJsonRequest(c, exit_event_name);
 
             res = (request != NULL) && WritePipe(c->iserv.pipe, request, strlen(request));
-            free(request);
+            secure_free_str(request);
 #endif
         }
         else
@@ -3156,6 +3165,7 @@ LaunchOpenVPN(connection_t *c)
             c->manage.password[passwd_len - 1] = '\0';
 
             res = WritePipe(c->iserv.pipe, startup_info, size * sizeof(TCHAR));
+            SecureZeroMemory(startup_info, sizeof(startup_info));
         }
 
         if (!res)
@@ -3195,21 +3205,21 @@ LaunchOpenVPN(connection_t *c)
             ShowLocalizedMsgEx(
                 MB_OK | MB_ICONERROR, o.hWnd, TEXT(PACKAGE_NAME), IDS_ERR_INIT_SEC_DESC);
             CloseHandle(c->exit_event);
-            return FALSE;
+            goto out;
         }
         if (!SetSecurityDescriptorDacl(&sd, TRUE, NULL, FALSE))
         {
             ShowLocalizedMsgEx(
                 MB_OK | MB_ICONERROR, o.hWnd, TEXT(PACKAGE_NAME), IDS_ERR_SET_SEC_DESC_ACL);
             CloseHandle(c->exit_event);
-            return FALSE;
+            goto out;
         }
 
         /* Set process priority */
         if (!SetProcessPriority(&priority))
         {
             CloseHandle(c->exit_event);
-            return FALSE;
+            goto out;
         }
 
         /* Get a handle of the NUL device */
@@ -3217,7 +3227,7 @@ LaunchOpenVPN(connection_t *c)
         if (hNul == INVALID_HANDLE_VALUE)
         {
             CloseHandle(c->exit_event);
-            return FALSE;
+            goto out;
         }
 
         /* Create the pipe for STDIN with only the read end inheritable */
@@ -3282,6 +3292,10 @@ LaunchOpenVPN(connection_t *c)
     retval = TRUE;
 
 out:
+    if (!retval)
+    {
+        SecureZeroMemory(c->manage.password, sizeof(c->manage.password));
+    }
     if (hStdInWrite && hStdInWrite != INVALID_HANDLE_VALUE)
     {
         CloseHandle(hStdInWrite);
