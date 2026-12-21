@@ -443,7 +443,9 @@ FreeConfigList(options_t *o)
     for (connection_t *c = o->chead; c; c = next)
     {
         next = c->next;
-        free(c);
+        secure_free_str(c->dynamic_cr);
+        secure_free_wcs(c->username);
+        secure_free(c, sizeof(*c));
     }
     free(o->groups);
     o->groups = NULL;

@@ -26,6 +26,7 @@
 #include <windows.h>
 #include <wincrypt.h>
 #include <tchar.h>
+#include <wchar.h>
 #include <string.h>
 #include <stdlib.h>
 #include <malloc.h>
@@ -48,6 +49,73 @@
 #include "eventmsg.h"
 
 /*
+ * Securely zero and free a buffer that may contain secrets.
+ */
+void
+secure_free(void *ptr, size_t size)
+{
+    if (!ptr)
+    {
+        return;
+    }
+    if (size > 0)
+    {
+        SecureZeroMemory(ptr, size);
+    }
+    free(ptr);
+}
+
+/*
+ * Securely zero and free a NUL-terminated narrow string.
+ */
+void
+secure_free_str(char *str)
+{
+    if (str)
+    {
+        secure_free(str, strlen(str));
+    }
+}
+
+/*
+ * Securely zero and free a NUL-terminated wide string.
+ */
+void
+secure_free_wcs(WCHAR *wstr)
+{
+    if (wstr)
+    {
+        secure_free(wstr, wcslen(wstr) * sizeof(*wstr));
+    }
+}
+
+/*
+ * Overwrite a dialog edit control's text before closing or discarding input.
+ */
+void
+clear_dlg_item_text(HWND hDlg, int id)
+{
+    HWND ctrl = GetDlgItem(hDlg, id);
+    if (!ctrl)
+    {
+        return;
+    }
+    int len = GetWindowTextLengthW(ctrl);
+    if (len <= 0)
+    {
+        return;
+    }
+    WCHAR *buf = malloc((size_t)(len + 1) * sizeof(*buf));
+    if (buf)
+    {
+        wmemset(buf, L'x', len);
+        buf[len] = L'\0';
+        SetWindowTextW(ctrl, buf);
+        secure_free(buf, (size_t)(len + 1) * sizeof(*buf));
+    }
+}
+
+/*
  * Helper function to do base64 conversion through CryptoAPI
  * Returns TRUE on success, FALSE on error. Caller must free *output.
  */
@@ -66,9 +134,8 @@ Base64Encode(const char *input, int input_len, char **output)
     if (!CryptBinaryToStringA((const BYTE *)input, (DWORD)input_len, flags, NULL, &output_len)
         || output_len == 0)
     {
-#ifdef DEBUG
-        PrintDebug(L"Error in CryptBinaryToStringA: input = '%.*hs'", input_len, input);
-#endif
+        PrintDebug(
+            L"Error in CryptBinaryToStringA (len = %d, error = %lu)", input_len, GetLastError());
         *output = NULL;
         return FALSE;
     }
@@ -80,10 +147,9 @@ Base64Encode(const char *input, int input_len, char **output)
 
     if (!CryptBinaryToStringA((const BYTE *)input, (DWORD)input_len, flags, *output, &output_len))
     {
-#ifdef DEBUG
-        PrintDebug(L"Error in CryptBinaryToStringA: input = '%.*hs'", input_len, input);
-#endif
-        free(*output);
+        PrintDebug(
+            L"Error in CryptBinaryToStringA (len = %d, error = %lu)", input_len, GetLastError());
+        secure_free(*output, output_len);
         *output = NULL;
         return FALSE;
     }
@@ -104,7 +170,6 @@ Base64Decode(const char *input, char **output)
 {
     DWORD len;
 
-    PrintDebug(L"decoding %hs", input);
     if (!CryptStringToBinaryA(input, 0, CRYPT_STRING_BASE64_ANY, NULL, &len, NULL, NULL)
         || len == 0)
     {
@@ -120,14 +185,13 @@ Base64Decode(const char *input, char **output)
 
     if (!CryptStringToBinaryA(input, 0, CRYPT_STRING_BASE64, (BYTE *)*output, &len, NULL, NULL))
     {
-        free(*output);
+        secure_free(*output, len + 1);
         *output = NULL;
         return -1;
     }
 
     /* NUL terminate output */
     (*output)[len] = '\0';
-    PrintDebug(L"Decoded output %hs", *output);
 
     return len;
 }
@@ -173,7 +237,7 @@ GetDlgItemTextUtf8(HWND hDlg, int id, LPSTR *str, int *len)
     *len = utf8_len - 1;
     retval = TRUE;
 out:
-    free(ucs2_str);
+    secure_free(ucs2_str, (size_t)ucs2_len * sizeof(*ucs2_str));
     return retval;
 }
 
@@ -186,36 +250,36 @@ out:
 char *
 escape_string(const char *input)
 {
-    char *out = strdup(input);
     const char *esc = "\"\\ ";
+    size_t len = strlen(input);
+    size_t out_len = len;
 
+    for (size_t i = 0; i < len; ++i)
+    {
+        if (strchr(esc, input[i]))
+        {
+            out_len++;
+        }
+    }
+
+    char *out = malloc(out_len + 1);
     if (!out)
     {
         MsgToEventLog(EVENTLOG_ERROR_TYPE, L"Error in escape_string: out of memory");
         return NULL;
     }
 
-    int len = strlen(out);
-
-    for (int pos = 0; pos < len; ++pos)
+    size_t pos = 0;
+    for (size_t i = 0; i < len; ++i)
     {
-        if (strchr(esc, out[pos]))
+        if (strchr(esc, input[i]))
         {
-            char *buf = realloc(out, ++len + 1);
-            if (buf == NULL)
-            {
-                free(out);
-                MsgToEventLog(EVENTLOG_ERROR_TYPE, L"Error in escape_string: out of memory");
-                return NULL;
-            }
-            out = buf;
-            memmove(out + pos + 1, out + pos, len - pos);
-            out[pos] = '\\';
-            pos += 1;
+            out[pos++] = '\\';
         }
+        out[pos++] = input[i];
     }
+    out[pos] = '\0';
 
-    PrintDebug(L"escape_string: in: '%hs' out: '%hs' len = %d", input, out, len);
     return out;
 }
 
@@ -228,8 +292,10 @@ ManagementCommandFromInput(connection_t *c, LPCSTR fmt, HWND hDlg, int id)
     BOOL retval = FALSE;
     LPSTR input, cmd;
     int input_len, cmd_len;
+    bool input_allocated = false;
 
     GetDlgItemTextUtf8(hDlg, id, &input, &input_len);
+    input_allocated = (input_len > 0);
 
     /* Escape input if needed */
     char *input_e = escape_string(input);
@@ -237,8 +303,12 @@ ManagementCommandFromInput(connection_t *c, LPCSTR fmt, HWND hDlg, int id)
     {
         goto out;
     }
-    free(input);
+    if (input_allocated)
+    {
+        secure_free(input, input_len);
+    }
     input = input_e;
+    input_allocated = true;
     input_len = strlen(input);
 
     cmd_len = input_len + strlen(fmt);
@@ -247,7 +317,7 @@ ManagementCommandFromInput(connection_t *c, LPCSTR fmt, HWND hDlg, int id)
     {
         snprintf(cmd, cmd_len, fmt, input);
         retval = ManagementCommand(c, cmd, NULL, regular);
-        free(cmd);
+        secure_free(cmd, cmd_len);
     }
 
 out:
@@ -256,7 +326,10 @@ out:
     {
         memset(input, 'x', input_len);
         SetDlgItemTextA(hDlg, id, input);
-        free(input);
+    }
+    if (input_allocated)
+    {
+        secure_free(input, input_len);
     }
 
     return retval;
@@ -294,33 +367,25 @@ ManagementCommandFromTwoInputsBase64(connection_t *c, LPCSTR fmt, HWND hDlg, int
     {
         snprintf(cmd, cmd_len, fmt, input_b64, input2_b64);
         retval = ManagementCommand(c, cmd, NULL, regular);
-        free(cmd);
+        secure_free(cmd, cmd_len);
     }
 
 out:
     /* Clear buffers with potentially secret content */
-    if (input_b64)
-    {
-        memset(input_b64, 0, strlen(input_b64));
-    }
-    if (input2_b64)
-    {
-        memset(input2_b64, 0, strlen(input2_b64));
-    }
-    free(input_b64);
-    free(input2_b64);
+    secure_free_str(input_b64);
+    secure_free_str(input2_b64);
 
     if (input_len)
     {
         memset(input, 'x', input_len);
         SetDlgItemTextA(hDlg, id, input);
-        free(input);
+        secure_free(input, input_len);
     }
     if (input2_len)
     {
         memset(input2, 'x', input2_len);
         SetDlgItemTextA(hDlg, id2, input2);
-        free(input2);
+        secure_free(input2, input2_len);
     }
 
     return retval;
@@ -351,22 +416,18 @@ ManagementCommandFromInputBase64(connection_t *c, LPCSTR fmt, HWND hDlg, int id)
     {
         snprintf(cmd, cmd_len, fmt, input_b64);
         retval = ManagementCommand(c, cmd, NULL, regular);
-        free(cmd);
+        secure_free(cmd, cmd_len);
     }
 
 out:
     /* Clear buffers with potentially secret content */
-    if (input_b64)
-    {
-        memset(input_b64, 0, strlen(input_b64));
-    }
-    free(input_b64);
+    secure_free_str(input_b64);
 
     if (input_len)
     {
         memset(input, 'x', input_len);
         SetDlgItemTextA(hDlg, id, input);
-        free(input);
+        secure_free(input, input_len);
     }
 
     return retval;
@@ -960,6 +1021,7 @@ ParseManagementAddress(connection_t *c)
             || !fgets(c->manage.password, sizeof(c->manage.password), fp))
         {
             /* This may be normal as not all users may be given access to this secret */
+            SecureZeroMemory(c->manage.password, sizeof(c->manage.password));
             ret = false;
         }
 

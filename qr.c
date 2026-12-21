@@ -60,9 +60,13 @@ CreateQRBitmapFromWchar(const wchar_t *wtext, int scale)
                                    qrcodegen_VERSION_MAX,
                                    qrcodegen_Mask_AUTO,
                                    true);
-    free(utf8_text);
+    secure_free_str(utf8_text);
+    SecureZeroMemory(temp, sizeof(temp));
     if (!ok)
+    {
+        SecureZeroMemory(qrcode, sizeof(qrcode));
         return NULL;
+    }
 
     int size = qrcodegen_getSize(qrcode);
     int imgSize = size * scale;
@@ -90,6 +94,7 @@ CreateQRBitmapFromWchar(const wchar_t *wtext, int scale)
 
     DeleteDC(hdcMem);
     ReleaseDC(NULL, hdcScreen);
+    SecureZeroMemory(qrcode, sizeof(qrcode));
     return hBitmap;
 }
 

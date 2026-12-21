@@ -98,13 +98,13 @@ get_entropy(const WCHAR *config_name, char *e, int sz, BOOL generate)
     if (len > 0)
     {
         e[len - 1] = '\0';
-        PrintDebug(L"Got entropy from registry: %hs (len = %d)", e, len);
+        PrintDebug(L"Got entropy from registry (len = %d)", len);
         return;
     }
     else if (generate && GetRandomPassword(e, sz))
     {
         e[sz - 1] = '\0';
-        PrintDebug(L"Created new entropy string : %hs", e);
+        PrintDebug(L"Created new entropy string");
         if (SetConfigRegistryValueBinary(config_name, ENTROPY_DATA, (BYTE *)e, sz))
         {
             return;
@@ -131,6 +131,7 @@ save_encrypted(const WCHAR *config_name, const WCHAR *password, const WCHAR *nam
 
     get_entropy(config_name, entropy, sizeof(entropy), true);
     len = crypt_protect((BYTE *)password, len, entropy, &out);
+    SecureZeroMemory(entropy, sizeof(entropy));
     if (len > 0)
     {
         SetConfigRegistryValueBinary(config_name, name, out, len);
@@ -178,18 +179,18 @@ recall_encrypted(const WCHAR *config_name, WCHAR *password, DWORD capacity, cons
 
     get_entropy(config_name, entropy, sizeof(entropy), false);
 
-    memset(password, 0, capacity);
+    SecureZeroMemory(password, capacity * sizeof(*password));
 
     len = GetConfigRegistryValue(config_name, name, in, sizeof(in));
     if (len == 0)
     {
-        return 0;
+        goto out;
     }
 
     len = crypt_unprotect(in, len, entropy, &out);
     if (len == 0)
     {
-        return 0;
+        goto out;
     }
 
     if (len <= capacity * sizeof(*password))
@@ -206,6 +207,8 @@ recall_encrypted(const WCHAR *config_name, WCHAR *password, DWORD capacity, cons
     SecureZeroMemory(out, len);
     LocalFree(out);
 
+out:
+    SecureZeroMemory(entropy, sizeof(entropy));
     return retval;
 }
 
@@ -271,6 +274,7 @@ MigrateUsername(const WCHAR *config_name)
     {
         DeleteConfigRegistryValue(config_name, AUTH_USER_DATA);
     }
+    SecureZeroMemory(username, sizeof(username));
 }
 
 void

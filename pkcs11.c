@@ -245,7 +245,7 @@ pkcs11_id_send(connection_t *c, const char *id)
         WriteStatusLog(c, L"GUI> ", L"Out of memory in pkcs11_id_send", false);
         ManagementCommand(c, "needstr 'pkcs11-id-request' ''", NULL, regular);
     }
-    free(cmd);
+    secure_free(cmd, len);
 }
 
 static INT_PTR CALLBACK QueryPkcs11DialogProc(HWND hwndDlg, UINT msg, WPARAM wParam, LPARAM lParam);

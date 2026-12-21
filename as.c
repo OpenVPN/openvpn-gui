@@ -92,14 +92,19 @@ ExtractProfileName(const WCHAR *profile,
 {
     WCHAR friendly_name[PROFILE_NAME_LEN] = { 0 };
     WCHAR profile_name[PROFILE_NAME_LEN] = { 0 };
+    size_t buf_size = 0;
 
     /* wcstok() modifies string, need to make a copy */
     WCHAR *buf = _wcsdup(profile);
 
     WCHAR *pch = NULL;
     WCHAR *ctx = NULL;
-    pch = wcstok_s(buf, L"\r\n", &ctx);
 
+    if (buf)
+    {
+        buf_size = (wcslen(buf) + 1) * sizeof(*buf);
+        pch = wcstok_s(buf, L"\r\n", &ctx);
+    }
     while (pch != NULL)
     {
         if (wcsbegins(pch, PROFILE_NAME_TOKEN))
@@ -135,7 +140,7 @@ ExtractProfileName(const WCHAR *profile,
 
     SanitizeFilename(out_name, out_name_length);
 
-    free(buf);
+    secure_free(buf, buf_size);
 }
 
 void
@@ -236,6 +241,8 @@ DownloadProfileContent(HANDLE hWnd, HINTERNET hRequest, char **pbuf, size_t *psi
         DWORD bytesRead = 0;
         if (!InternetReadFile(hRequest, buf + pos, READ_CHUNK_LEN, &bytesRead))
         {
+            secure_free(buf, size + 1);
+            *pbuf = NULL;
             ShowWinInetError(hWnd);
             return FALSE;
         }
@@ -250,15 +257,20 @@ DownloadProfileContent(HANDLE hWnd, HINTERNET hRequest, char **pbuf, size_t *psi
 
         if (pos + bytesRead >= size)
         {
-            size += READ_CHUNK_LEN;
-            *pbuf = realloc(*pbuf, size + 1);
-            if (!*pbuf)
+            size_t new_size = size + READ_CHUNK_LEN;
+            char *new_buf = malloc(new_size + 1);
+            if (!new_buf)
             {
-                free(buf);
+                secure_free(buf, size + 1);
+                *pbuf = NULL;
                 MessageBoxW(hWnd, L"Out of memory", _T(PACKAGE_NAME), MB_OK | MB_ICONERROR);
                 return FALSE;
             }
-            buf = *pbuf;
+            memcpy(new_buf, buf, pos + bytesRead + 1);
+            secure_free(buf, size + 1);
+            buf = new_buf;
+            *pbuf = new_buf;
+            size = new_size;
         }
 
         pos += bytesRead;
@@ -330,11 +342,13 @@ CRDialogFunc(HWND hwndDlg, UINT msg, WPARAM wParam, LPARAM lParam)
                 {
                     int len = 0;
                     GetDlgItemTextUtf8(hwndDlg, ID_EDT_RESPONSE, &param->cr_response, &len);
+                    clear_dlg_item_text(hwndDlg, ID_EDT_RESPONSE);
                     EndDialog(hwndDlg, LOWORD(wParam));
                 }
                     return TRUE;
 
                 case IDCANCEL:
+                    clear_dlg_item_text(hwndDlg, ID_EDT_RESPONSE);
                     EndDialog(hwndDlg, LOWORD(wParam));
                     return TRUE;
 
@@ -347,6 +361,7 @@ CRDialogFunc(HWND hwndDlg, UINT msg, WPARAM wParam, LPARAM lParam)
             break;
 
         case WM_CLOSE:
+            clear_dlg_item_text(hwndDlg, ID_EDT_RESPONSE);
             EndDialog(hwndDlg, LOWORD(wParam));
             return TRUE;
 
@@ -473,6 +488,7 @@ DownloadProfile(HANDLE hWnd,
     HANDLE hRequest = NULL;
     BOOL result = FALSE;
     char *buf = NULL;
+    size_t size = 0;
 
     /* need to make copy of password to use it for dynamic response */
     char password[USER_PASS_LEN] = { 0 };
@@ -519,8 +535,9 @@ DownloadProfile(HANDLE hWnd,
 again:
     if (buf)
     {
-        free(buf);
+        secure_free(buf, size + 1);
         buf = NULL;
+        size = 0;
     }
 
     /* turns out that *A WinAPI function must be used with UTF-8 encoded parameters to get
@@ -586,8 +603,6 @@ again:
     DWORD length = sizeof(DWORD);
     HttpQueryInfoW(
         hRequest, HTTP_QUERY_STATUS_CODE | HTTP_QUERY_FLAG_NUMBER, &status_code, &length, NULL);
-
-    size_t size = 0;
 
     /* download profile content */
     if ((status_code == 200) || (status_code == 401))
@@ -676,7 +691,7 @@ again:
             goto done;
         }
         ExtractProfileName(wbuf, comps->host, name, MAX_PATH);
-        free(wbuf);
+        secure_free_wcs(wbuf);
     }
 
     /* save profile content into tmp file */
@@ -708,7 +723,7 @@ again:
 done:
     if (buf)
     {
-        free(buf);
+        secure_free(buf, size + 1);
     }
 
     /* wipe the password */
@@ -818,17 +833,18 @@ ImportProfileFromURLDialogFunc(HWND hwndDlg, UINT msg, WPARAM wParam, LPARAM lPa
 
                     if (username_len > 0)
                     {
-                        free(username);
+                        secure_free(username, username_len);
                     }
 
                     if (password_len > 0)
                     {
-                        SecureZeroMemory(password, strlen(password));
-                        free(password);
+                        secure_free(password, password_len);
                     }
 
                     if (downloaded)
                     {
+                        clear_dlg_item_text(hwndDlg, ID_EDT_AUTH_USER);
+                        clear_dlg_item_text(hwndDlg, ID_EDT_AUTH_PASS);
                         EndDialog(hwndDlg, LOWORD(wParam));
 
                         ImportConfigFile(path, false); /* do not prompt user */
@@ -837,6 +853,8 @@ ImportProfileFromURLDialogFunc(HWND hwndDlg, UINT msg, WPARAM wParam, LPARAM lPa
                     return TRUE;
 
                 case IDCANCEL:
+                    clear_dlg_item_text(hwndDlg, ID_EDT_AUTH_USER);
+                    clear_dlg_item_text(hwndDlg, ID_EDT_AUTH_PASS);
                     EndDialog(hwndDlg, LOWORD(wParam));
                     return TRUE;
 
@@ -850,6 +868,8 @@ ImportProfileFromURLDialogFunc(HWND hwndDlg, UINT msg, WPARAM wParam, LPARAM lPa
 
 
         case WM_CLOSE:
+            clear_dlg_item_text(hwndDlg, ID_EDT_AUTH_USER);
+            clear_dlg_item_text(hwndDlg, ID_EDT_AUTH_PASS);
             EndDialog(hwndDlg, LOWORD(wParam));
             return TRUE;
 
