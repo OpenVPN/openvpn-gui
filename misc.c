@@ -26,6 +26,7 @@
 #include <windows.h>
 #include <wincrypt.h>
 #include <tchar.h>
+#include <wchar.h>
 #include <string.h>
 #include <stdlib.h>
 #include <malloc.h>
@@ -46,6 +47,47 @@
 #include "tray.h"
 #include "config_parser.h"
 #include "eventmsg.h"
+
+/*
+ * Securely zero and free a buffer that may contain secrets.
+ */
+void
+secure_free(void *ptr, size_t size)
+{
+    if (!ptr)
+    {
+        return;
+    }
+    if (size > 0)
+    {
+        SecureZeroMemory(ptr, size);
+    }
+    free(ptr);
+}
+
+/*
+ * Securely zero and free a NUL-terminated narrow string.
+ */
+void
+secure_free_str(char *str)
+{
+    if (str)
+    {
+        secure_free(str, strlen(str));
+    }
+}
+
+/*
+ * Securely zero and free a NUL-terminated wide string.
+ */
+void
+secure_free_wcs(WCHAR *wstr)
+{
+    if (wstr)
+    {
+        secure_free(wstr, wcslen(wstr) * sizeof(*wstr));
+    }
+}
 
 /*
  * Helper function to do base64 conversion through CryptoAPI

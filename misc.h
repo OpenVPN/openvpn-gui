@@ -103,6 +103,13 @@ void ImportConfigFile(const TCHAR *path, bool prompt_user);
  */
 BOOL GetDlgItemTextUtf8(HWND hDlg, int id, LPSTR *str, int *len);
 
+/* Securely zero and free buffers that may contain secrets. */
+void secure_free(void *ptr, size_t size);
+
+void secure_free_str(char *str);
+
+void secure_free_wcs(WCHAR *wstr);
+
 /* Return escaped copy of a string */
 char *escape_string(const char *str);
 

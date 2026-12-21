@@ -96,23 +96,18 @@ SendCommand(connection_t *c)
 {
     int res;
     mgmt_cmd_t *cmd = c->manage.cmd_queue;
-    if (cmd == NULL || cmd->size == 0)
+    if (cmd == NULL || cmd->sent >= cmd->size)
     {
         return;
     }
 
-    res = send(c->manage.sk, cmd->command, cmd->size, 0);
+    res = send(c->manage.sk, cmd->command + cmd->sent, cmd->size - cmd->sent, 0);
     if (res < 1)
     {
         return;
     }
 
-    if (res != cmd->size)
-    {
-        memmove(cmd->command, cmd->command + res, cmd->size - res);
-    }
-
-    cmd->size -= res;
+    cmd->sent += res;
 }
 
 
@@ -174,9 +169,6 @@ UnqueueCommand(connection_t *c)
         return FALSE;
     }
 
-    /* Wipe command as it may contain passwords */
-    memset(cmd->command, 'x', cmd->size);
-
     if (cmd->type == combined)
     {
         cmd->type = regular;
@@ -195,7 +187,8 @@ UnqueueCommand(connection_t *c)
         SendCommand(c);
     }
 
-    free(cmd->command);
+    /* Wipe command as it may contain passwords */
+    secure_free(cmd->command, cmd->size);
     free(cmd);
 
     return TRUE;
@@ -264,7 +257,8 @@ OnManagement(SOCKET sk, LPARAM lParam)
                 return;
             }
 
-            data = malloc(c->manage.saved_size + data_size);
+            size_t buf_size = c->manage.saved_size + data_size;
+            data = malloc(buf_size);
             if (data == NULL)
             {
                 return;
@@ -273,7 +267,7 @@ OnManagement(SOCKET sk, LPARAM lParam)
             res = recv(c->manage.sk, data + c->manage.saved_size, data_size, 0);
             if (res != (int)data_size)
             {
-                free(data);
+                secure_free(data, buf_size);
                 return;
             }
 
@@ -282,7 +276,7 @@ OnManagement(SOCKET sk, LPARAM lParam)
             {
                 memcpy(data, c->manage.saved_data, c->manage.saved_size);
                 data_size += c->manage.saved_size;
-                free(c->manage.saved_data);
+                secure_free(c->manage.saved_data, c->manage.saved_size);
                 c->manage.saved_data = NULL;
                 c->manage.saved_size = 0;
             }
@@ -482,7 +476,7 @@ OnManagement(SOCKET sk, LPARAM lParam)
                     }
                 }
             }
-            free(data);
+            secure_free(data, buf_size);
             break;
 
         case FD_WRITE:
@@ -506,7 +500,7 @@ CloseManagement(connection_t *c)
     {
         if (c->manage.saved_size)
         {
-            free(c->manage.saved_data);
+            secure_free(c->manage.saved_data, c->manage.saved_size);
             c->manage.saved_data = NULL;
             c->manage.saved_size = 0;
         }

@@ -63,6 +63,7 @@ typedef struct mgmt_cmd
     struct mgmt_cmd *prev, *next;
     char *command;
     int size;
+    int sent;
     mgmt_msg_func handler;
     mgmt_cmd_type type;
 } mgmt_cmd_t;
