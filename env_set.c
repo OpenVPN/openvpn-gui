@@ -82,7 +82,7 @@ env_name_compare(const wchar_t *nameval1, const wchar_t *nameval2)
 static void
 env_item_free(struct env_item *item)
 {
-    free(item->nameval);
+    secure_free_wcs(item->nameval);
     free(item);
 }
 
@@ -231,7 +231,7 @@ env_item_del_utf8(struct env_item *head, const char *name)
     if (wname)
     {
         head = env_item_del(head, wname);
-        free(wname);
+        secure_free_wcs(wname);
     }
     return head;
 }
@@ -382,5 +382,5 @@ process_setenv(connection_t *c, UNUSED time_t timestamp, const char *msg)
     {
         c->es = env_item_del_utf8(c->es, nameval);
     }
-    free(nameval); /* env_item keeps a private wide string copy */
+    secure_free_str(nameval); /* env_item keeps a private wide string copy */
 }

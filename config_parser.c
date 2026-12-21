@@ -153,18 +153,20 @@ config_readline(FILE *fd, int first)
     config_entry_t *ce = calloc(sizeof(*ce), 1);
     if (!ce)
     {
+        SecureZeroMemory(tmp, sizeof(tmp));
         MsgToEventLog(EVENTLOG_ERROR_TYPE, L"Out of memory in config_readline");
         return NULL;
     }
 
     mbstowcs(ce->line, &tmp[offset], _countof(ce->line) - 1);
+    SecureZeroMemory(tmp, sizeof(tmp));
 
     len = wcscspn(ce->line, L"\n\r");
     ce->line[len] = L'\0';
 
     if (tokenize(ce) != 0)
     {
-        free(ce);
+        secure_free(ce, sizeof(*ce));
         return NULL;
     }
 
@@ -206,7 +208,7 @@ config_list_free(config_entry_t *head)
     while (head)
     {
         next = head->next;
-        free(head);
+        secure_free(head, sizeof(*head));
         head = next;
     }
     return;
