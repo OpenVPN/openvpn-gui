@@ -821,6 +821,9 @@ UserAuthDialogFunc(HWND hwndDlg, UINT msg, WPARAM wParam, LPARAM lParam)
                     return TRUE;
 
                 case IDCANCEL:
+                    clear_dlg_item_text(hwndDlg, ID_EDT_AUTH_USER);
+                    clear_dlg_item_text(hwndDlg, ID_EDT_AUTH_PASS);
+                    clear_dlg_item_text(hwndDlg, ID_EDT_AUTH_CHALLENGE);
                     EndDialog(hwndDlg, LOWORD(wParam));
                     StopOpenVPN(param->c);
                     return TRUE;
@@ -834,6 +837,9 @@ UserAuthDialogFunc(HWND hwndDlg, UINT msg, WPARAM wParam, LPARAM lParam)
             break;
 
         case WM_OVPN_STATE: /* state changed -- destroy the dialog */
+            clear_dlg_item_text(hwndDlg, ID_EDT_AUTH_USER);
+            clear_dlg_item_text(hwndDlg, ID_EDT_AUTH_PASS);
+            clear_dlg_item_text(hwndDlg, ID_EDT_AUTH_CHALLENGE);
             EndDialog(hwndDlg, LOWORD(wParam));
             return TRUE;
 
@@ -855,6 +861,9 @@ UserAuthDialogFunc(HWND hwndDlg, UINT msg, WPARAM wParam, LPARAM lParam)
             break;
 
         case WM_CLOSE:
+            clear_dlg_item_text(hwndDlg, ID_EDT_AUTH_USER);
+            clear_dlg_item_text(hwndDlg, ID_EDT_AUTH_PASS);
+            clear_dlg_item_text(hwndDlg, ID_EDT_AUTH_CHALLENGE);
             EndDialog(hwndDlg, LOWORD(wParam));
             TRY_GETPROP(hwndDlg, cfgProp, param, TRUE);
             StopOpenVPN(param->c);
@@ -1062,6 +1071,7 @@ GenericPassDialogFunc(HWND hwndDlg, UINT msg, WPARAM wParam, LPARAM lParam)
                     return TRUE;
 
                 case IDCANCEL:
+                    clear_dlg_item_text(hwndDlg, ID_EDT_RESPONSE);
                     EndDialog(hwndDlg, LOWORD(wParam));
                     StopOpenVPN(param->c);
                     return TRUE;
@@ -1085,11 +1095,13 @@ GenericPassDialogFunc(HWND hwndDlg, UINT msg, WPARAM wParam, LPARAM lParam)
             TRY_GETPROP(hwndDlg, cfgProp, param, TRUE);
             if (!(param->flags & FLAG_CR_TYPE_CRTEXT) || strcmp((const char *)lParam, "GET_CONFIG"))
             {
+                clear_dlg_item_text(hwndDlg, ID_EDT_RESPONSE);
                 EndDialog(hwndDlg, LOWORD(wParam));
             }
             return TRUE;
 
         case WM_CLOSE:
+            clear_dlg_item_text(hwndDlg, ID_EDT_RESPONSE);
             EndDialog(hwndDlg, LOWORD(wParam));
             return TRUE;
 
@@ -1213,6 +1225,7 @@ PrivKeyPassDialogFunc(HWND hwndDlg, UINT msg, WPARAM wParam, LPARAM lParam)
                     return TRUE;
 
                 case IDCANCEL:
+                    clear_dlg_item_text(hwndDlg, ID_EDT_PASSPHRASE);
                     EndDialog(hwndDlg, LOWORD(wParam));
                     StopOpenVPN(c);
                     return TRUE;
@@ -1226,6 +1239,7 @@ PrivKeyPassDialogFunc(HWND hwndDlg, UINT msg, WPARAM wParam, LPARAM lParam)
             break;
 
         case WM_OVPN_STATE: /* state changed -- destroy the dialog */
+            clear_dlg_item_text(hwndDlg, ID_EDT_PASSPHRASE);
             EndDialog(hwndDlg, LOWORD(wParam));
             return TRUE;
 
@@ -1239,6 +1253,7 @@ PrivKeyPassDialogFunc(HWND hwndDlg, UINT msg, WPARAM wParam, LPARAM lParam)
             break;
 
         case WM_CLOSE:
+            clear_dlg_item_text(hwndDlg, ID_EDT_PASSPHRASE);
             EndDialog(hwndDlg, LOWORD(wParam));
             return TRUE;
 

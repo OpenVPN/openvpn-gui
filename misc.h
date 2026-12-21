@@ -110,6 +110,9 @@ void secure_free_str(char *str);
 
 void secure_free_wcs(WCHAR *wstr);
 
+/* Overwrite a dialog edit control's text before closing or discarding input. */
+void clear_dlg_item_text(HWND hDlg, int id);
+
 /* Return escaped copy of a string */
 char *escape_string(const char *str);
 

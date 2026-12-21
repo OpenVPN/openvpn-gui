@@ -342,11 +342,13 @@ CRDialogFunc(HWND hwndDlg, UINT msg, WPARAM wParam, LPARAM lParam)
                 {
                     int len = 0;
                     GetDlgItemTextUtf8(hwndDlg, ID_EDT_RESPONSE, &param->cr_response, &len);
+                    clear_dlg_item_text(hwndDlg, ID_EDT_RESPONSE);
                     EndDialog(hwndDlg, LOWORD(wParam));
                 }
                     return TRUE;
 
                 case IDCANCEL:
+                    clear_dlg_item_text(hwndDlg, ID_EDT_RESPONSE);
                     EndDialog(hwndDlg, LOWORD(wParam));
                     return TRUE;
 
@@ -359,6 +361,7 @@ CRDialogFunc(HWND hwndDlg, UINT msg, WPARAM wParam, LPARAM lParam)
             break;
 
         case WM_CLOSE:
+            clear_dlg_item_text(hwndDlg, ID_EDT_RESPONSE);
             EndDialog(hwndDlg, LOWORD(wParam));
             return TRUE;
 
@@ -840,6 +843,8 @@ ImportProfileFromURLDialogFunc(HWND hwndDlg, UINT msg, WPARAM wParam, LPARAM lPa
 
                     if (downloaded)
                     {
+                        clear_dlg_item_text(hwndDlg, ID_EDT_AUTH_USER);
+                        clear_dlg_item_text(hwndDlg, ID_EDT_AUTH_PASS);
                         EndDialog(hwndDlg, LOWORD(wParam));
 
                         ImportConfigFile(path, false); /* do not prompt user */
@@ -848,6 +853,8 @@ ImportProfileFromURLDialogFunc(HWND hwndDlg, UINT msg, WPARAM wParam, LPARAM lPa
                     return TRUE;
 
                 case IDCANCEL:
+                    clear_dlg_item_text(hwndDlg, ID_EDT_AUTH_USER);
+                    clear_dlg_item_text(hwndDlg, ID_EDT_AUTH_PASS);
                     EndDialog(hwndDlg, LOWORD(wParam));
                     return TRUE;
 
@@ -861,6 +868,8 @@ ImportProfileFromURLDialogFunc(HWND hwndDlg, UINT msg, WPARAM wParam, LPARAM lPa
 
 
         case WM_CLOSE:
+            clear_dlg_item_text(hwndDlg, ID_EDT_AUTH_USER);
+            clear_dlg_item_text(hwndDlg, ID_EDT_AUTH_PASS);
             EndDialog(hwndDlg, LOWORD(wParam));
             return TRUE;
 

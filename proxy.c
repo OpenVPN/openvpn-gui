@@ -390,14 +390,24 @@ ProxyAuthDialogFunc(HWND hwndDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 
                     EndDialog(hwndDlg, LOWORD(wParam));
                     return TRUE;
+
+                case IDCANCEL:
+                    clear_dlg_item_text(hwndDlg, ID_EDT_PROXY_USER);
+                    clear_dlg_item_text(hwndDlg, ID_EDT_PROXY_PASS);
+                    EndDialog(hwndDlg, LOWORD(wParam));
+                    return TRUE;
             }
             break;
 
         case WM_OVPN_STATE: /* state changed -- destroy the dialog */
+            clear_dlg_item_text(hwndDlg, ID_EDT_PROXY_USER);
+            clear_dlg_item_text(hwndDlg, ID_EDT_PROXY_PASS);
             EndDialog(hwndDlg, LOWORD(wParam));
             return TRUE;
 
         case WM_CLOSE:
+            clear_dlg_item_text(hwndDlg, ID_EDT_PROXY_USER);
+            clear_dlg_item_text(hwndDlg, ID_EDT_PROXY_PASS);
             EndDialog(hwndDlg, LOWORD(wParam));
             return TRUE;
 

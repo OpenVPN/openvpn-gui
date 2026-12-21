@@ -90,6 +90,32 @@ secure_free_wcs(WCHAR *wstr)
 }
 
 /*
+ * Overwrite a dialog edit control's text before closing or discarding input.
+ */
+void
+clear_dlg_item_text(HWND hDlg, int id)
+{
+    HWND ctrl = GetDlgItem(hDlg, id);
+    if (!ctrl)
+    {
+        return;
+    }
+    int len = GetWindowTextLengthW(ctrl);
+    if (len <= 0)
+    {
+        return;
+    }
+    WCHAR *buf = malloc((size_t)(len + 1) * sizeof(*buf));
+    if (buf)
+    {
+        wmemset(buf, L'x', len);
+        buf[len] = L'\0';
+        SetWindowTextW(ctrl, buf);
+        secure_free(buf, (size_t)(len + 1) * sizeof(*buf));
+    }
+}
+
+/*
  * Helper function to do base64 conversion through CryptoAPI
  * Returns TRUE on success, FALSE on error. Caller must free *output.
  */
