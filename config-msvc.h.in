@@ -16,10 +16,10 @@
 #define PACKAGE_URL "https://github.com/openvpn/openvpn-gui/"
 
 /* Define to the version of this package. */
-#define PACKAGE_VERSION "11"
+#define PACKAGE_VERSION "@GUI_VERSION_MAJOR@.@GUI_VERSION_MINOR@.0.0"
 
 /* Version in windows resource format */
 #define PACKAGE_VERSION_RESOURCE @GUI_VERSION_MAJOR@, @GUI_VERSION_MINOR@, 0, 0
 
 /* Version as a string */
-#define PACKAGE_VERSION_RESOURCE_STR "@GUI_VERSION_MAJOR@.@GUI_VERSION_MINOR@.0.0"
+#define PACKAGE_VERSION_RESOURCE_STR PACKAGE_VERSION
