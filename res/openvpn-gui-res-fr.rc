@@ -403,7 +403,7 @@ Afficher le fichier journal (%ls) pour plus de détails."
     IDS_ERR_PARSE_MGMT_OPTION "Impossible d'analyser l'option de gestion --dans <%ls%ls>."
 
     /* options - Resources */
-    IDS_NFO_USAGE "--aide\t\t\t: Afficher ce message.\n\
+    IDS_NFO_USAGE "--help\t\t\t: Afficher ce message.\n\
 --connect cnn \t\t: Connecte à ""cnn"" au démarrage. (l'extension doit être incluse)\n\
 \t\t\t   Example: openvpn-gui --connect office.ovpn\n\
 --command cmd [args]\t: Envoyer une commande à une instance en cours d'exécution de l'interface graphique\n\
@@ -428,7 +428,7 @@ Options pour corriger la configuration de registre:\n\
 --log_viewer\t\t: Chemin vers l'afficheur de log.\n\
 --editor\t\t\t: Chemin vers l'éditeur de la configuration.\n\
 --show_balloon\t\t: 0=Jamais, 1=A la connexion initiale, 2=A toutes les reconnexions.\n\
---silent_connection\t\t: 1=Ne pas ouvrir le dialogue de Statut à la connexion.\n\
+--silent_connection 0|1\t: 1=Ne pas ouvrir le dialogue de Statut à la connexion.\n\
 --show_script_window\t: 0=Cacher la fenêtre d'exécution du script, 1=Afficher la fenêtre.\n\
 --connectscript_timeout\t: Temps d'attente de terminaison du script.\n\
 --disconnectscript_timeout\t: Temps d'attente de terminaison du script de déconnexion.\n\

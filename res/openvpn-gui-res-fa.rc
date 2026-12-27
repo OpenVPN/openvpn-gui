@@ -437,7 +437,7 @@ Options to override registry settings:\n\
 --log_viewer\t\t: Path to log viewer.\n\
 --editor\t\t\t: Path to config editor.\n\
 --show_balloon\t\t: 0=Never, 1=At initial connect, 2=At every reconnect.\n\
---silent_connection\t\t: 1=Do not show the status dialog while connecting or non-critical warnings at startup.\n\
+--silent_connection 0|1\t: 1=Do not show the status dialog while connecting or non-critical warnings at startup.\n\
 --show_script_window\t: 0=Hide Script execution window, 1=Show it.\n\
 --connectscript_timeout\t: Time to wait for connect script to finish.\n\
 --disconnectscript_timeout\t: Time to wait for disconnect script to finish.\n\

@@ -426,7 +426,7 @@ BEGIN
 --log_viewer\t\t: 로그 뷰어 경로\n\
 --editor\t\t\t: 설정 편집기 경로\n\
 --show_balloon\t\t: 0=표시 안함, 1=접속 시, 2=모든 접속/재접속 시.\n\
---silent_connection\t\t: 1=연결시 상태 표시 대화 상자를 표시하지 않습니다.\n\
+--silent_connection 0|1\t: 1=연결시 상태 표시 대화 상자를 표시하지 않습니다.\n\
 --show_script_window\t: 0=스크립트 실행창 숨김, 1=보기.\n\
 --connectscript_timeout\t: 연결 스크립트 종료 대기 시간\n\
 --disconnectscript_timeout\t: 연결 해제 스크립트 종료 대기 시간\n\
