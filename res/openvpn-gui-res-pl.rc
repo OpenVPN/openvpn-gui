@@ -427,7 +427,7 @@ Opcje oddalające ustawienia rejestru:\n\
 --log_viewer\t\t: Ścieżka do przeglądarki logów.\n\
 --editor\t\t\t: Ścieżka do edytora konfiguracji.\n\
 --show_balloon\t\t: 0=Nigdy, 1=Przy pierwszym połączeniu, 2=Przy każdym połączeniu.\n\
---silent_connection\t\t: 1=Nie pokazuj okna statusu podczas łączenia.\n\
+--silent_connection 0|1\t: 1=Nie pokazuj okna statusu podczas łączenia.\n\
 --show_script_window\t: 0=Ukryj okno wykonywania skryptu, 1=Wyświetl je.\n\
 --connectscript_timeout\t: Czas oczekiwania na zakończenie skryptu łączenia.\n\
 --disconnectscript_timeout\t: Czas oczekiwania na zakończenie skryptu rozłączenia.\n\

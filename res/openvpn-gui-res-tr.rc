@@ -427,7 +427,7 @@ Registry ayarları için:\n\
 --log_viewer\t\t: Log görüntüleyicinin yolu.\n\
 --editor\t\t\t: Ayar editörünün yolu.\n\
 --show_balloon\t\t: 0=Hiç bir zaman, 1=Bağlantı yapılırken, 2=Bağlantı her yeniden yapıldığında.\n\
---silent_connection\t\t: 1=Bağlantı sırasında durum diyaloğu görünmesin.\n\
+--silent_connection 0|1\t: 1=Bağlantı sırasında durum diyaloğu görünmesin.\n\
 --show_script_window\t: 0=Betik çalıştırma penceresi görünmesin, 1=Betik çalıştırma penceresi görünsün.\n\
 --connectscript_timeout\t: Bağlantı betiğinin çalışma süresi.\n\
 --disconnectscript_timeout\t: Bağlantı kesme betiğinin çalışma süresi.\n\

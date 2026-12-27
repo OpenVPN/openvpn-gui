@@ -425,7 +425,7 @@ Opciones para sobreescribir opciones del registro:\n\
 --log_viewer\t\t: Ruta al visor de logs.\n\
 --editor\t\t\t: Ruta al editor de configuración.\n\
 --show_balloon\t\t: 0=Nunca, 1=En la conexión inicial, 2=En cada reconexión.\n\
---silent_connection\t\t: 1=No mostrar la ventana de estado al conectar.\n\
+--silent_connection 0|1\t: 1=No mostrar la ventana de estado al conectar.\n\
 --show_script_window\t: 0=Oculta la ventana de ejecución de Script, 1=Mostrarla.\n\
 --connectscript_timeout\t: Tiempo permitido para que finalice el script de conexión.\n\
 --disconnectscript_timeout\t: Tiempo permitido para que finalice el script de desconexión.\n\

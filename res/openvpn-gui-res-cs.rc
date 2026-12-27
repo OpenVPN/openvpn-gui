@@ -429,7 +429,7 @@ Volby k použití explicitního nastavení namísto výchozího z registru:\n\
 --log_viewer\t\t: Cesta k nástroji pro zobrazení logu.\n\
 --editor\t\t\t: Cesta k nástroji pro úpravu konfigurace.\n\
 --show_balloon\t\t: Ukazovat upozornění: 0=Nikdy, 1=Při připojení, 2=Při připojení/obnovení spojení.\n\
---silent_connection\t\t: 1=Nezobrazovat stav při připojování ani nekritická varování při spuštění.\n\
+--silent_connection 0|1\t: 1=Nezobrazovat stav při připojování ani nekritická varování při spuštění.\n\
 --show_script_window\t: 0=Nezobrazovat okno skriptu, 1=Zobrazit okno skriptu.\n\
 --connectscript_timeout\t: Časový limit skriptu v průběhu připojování.\n\
 --disconnectscript_timeout\t: Časový limit skriptu při odpojování.\n\

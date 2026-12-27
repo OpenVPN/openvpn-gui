@@ -427,7 +427,7 @@ Opções para sobrescrever opções do registro:\n\
 --log_viewer\t\t: Caminho para Visualizador de log.\n\
 --editor\t\t\t: Caminho para config editor.\n\
 --show_balloon\t\t: 0=Nunca, 1=Ao iniciar conexão, 2=Sempre que reconectar.\n\
---silent_connection\t\t: 1=Não mostrar dialogo de status quando estiver conectando.\n\
+--silent_connection 0|1\t: 1=Não mostrar dialogo de status quando estiver conectando.\n\
 --show_script_window\t: 0=Esconder janela de execução de script, 1=Mostrar.\n\
 --connectscript_timeout\t: Tempo de espera para o connect script terminar.\n\
 --disconnectscript_timeout\t: Tempo de espera para o script de desconexão terminar.\n\
